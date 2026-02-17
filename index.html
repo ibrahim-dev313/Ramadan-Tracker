@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ibrahim's Ramadan Pro Tracker</title>
+    <style>
+        :root { --primary: #10b981; --bg: #020617; --card: #1e293b; --text: #f1f5f9; --accent: #3b82f6; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding: 15px; margin: 0; }
+        .container { max-width: 500px; margin: auto; }
+        .card { background: var(--card); border-radius: 20px; padding: 20px; margin-bottom: 20px; border: 1px solid #334155; }
+        .header { text-align: center; margin-bottom: 20px; }
+        .highlight { color: var(--primary); font-weight: bold; }
+        .pages-left { font-size: 2.5rem; font-weight: 800; color: var(--accent); display: block; margin: 10px 0; }
+        .progress-bar { background: #334155; border-radius: 10px; height: 10px; margin: 15px 0; overflow: hidden; }
+        .fill { background: var(--primary); height: 100%; transition: width 0.5s; }
+        .task { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #334155; }
+        .schedule-text { font-size: 0.85rem; color: #94a3b8; }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .stat-item { background: #0f172a; padding: 10px; border-radius: 12px; text-align: center; border: 1px solid #334155; }
+        input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--primary); cursor: pointer; }
+        input[type="number"] { background: #0f172a; border: 1px solid var(--accent); color: white; padding: 8px; border-radius: 8px; width: 60px; text-align: center; }
+        button { width: 100%; padding: 15px; background: var(--primary); border: none; color: white; border-radius: 12px; font-weight: bold; cursor: pointer; margin-top: 20px; }
+        .sub-text { font-size: 0.8rem; opacity: 0.7; }
+        #countdown { font-size: 1.2rem; color: #facc15; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1 id="day-header">Ramadan <span id="ramadan-day" class="highlight">--</span></h1>
+        <p id="today-date"></p>
+        <p id="countdown"></p>
+    </div>
+
+    <div class="card">
+        <h3>📊 Monthly Progress</h3>
+        <div class="progress-bar"><div id="q-progress" class="fill" style="width: 0%"></div></div>
+        <div class="stat-grid">
+            <div class="stat-item">
+                <small>Total Pages</small><br>
+                <span id="overall-status" class="highlight">0 / 611</span>
+            </div>
+            <div class="stat-item">
+                <small>Clean Streak</small><br>
+                <span id="diet-streak" class="highlight">0 Days</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="text-align: center;">
+        <h3>📖 Pages Remaining Today</h3>
+        <span class="pages-left" id="pages-remaining">23</span>
+        <p class="sub-text">Target: 22.5 Pages to finish in 27 Days</p>
+    </div>
+
+    <div class="card">
+        <h3>📍 Targeted Reading Slots</h3>
+        <div class="task">
+            <span>Tahajjud (9 pgs)</span>
+            <input type="checkbox" id="check-tahajjud" onchange="calculate()">
+        </div>
+        <div class="task">
+            <span>Post-Fajr (6 pgs)</span>
+            <input type="checkbox" id="check-fajr" onchange="calculate()">
+        </div>
+        <div class="task">
+            <span>After Dhuhr (4 pgs)</span>
+            <input type="checkbox" id="check-dhuhr" onchange="calculate()">
+        </div>
+        <div class="task">
+            <span>Before Sleep (4 pgs)</span>
+            <input type="checkbox" id="check-night" onchange="calculate()">
+        </div>
+        <div class="task" style="border: none; padding-top: 15px;">
+            <span>Extra Pages Read:</span>
+            <input type="number" id="extra-pages" value="0" min="0" oninput="calculate()">
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>🎓 Today's NSU Classes</h3>
+        <div id="class-schedule" class="schedule-text">Loading schedule...</div>
+    </div>
+
+    <div class="card">
+        <h3>✅ Performance & Weight Loss</h3>
+        <div class="task"><span>Sleep (11:30 PM & 5:00 AM blocks)</span> <input type="checkbox" id="check-sleep"></div>
+        <div class="task"><span>Clean Bengali Diet (No Fried)</span> <input type="checkbox" id="check-diet"></div>
+        <div class="task"><span>Taraweeh (20 Rak'ah)</span> <input type="checkbox" id="check-taraweeh"></div>
+        <button id="save-btn" onclick="saveDay()">Sync Day & Move Forward</button>
+    </div>
+</div>
+
+<script>
+    // Ramadan in Bangladesh starts Feb 19, 2026
+    const ramadanStartDate = new Date("2026-02-19"); 
+    const totalPages = 611;
+    const pagesPerDay = 23; 
+
+    const classes = {
+        ST: "• 09:25 AM: PBH101 (SAC201)<br>• 10:50 AM: FIN410 (NAC307)",
+        MW: "• 01:40 PM: LAW200 (NAC315)<br>• 03:05 PM: SOC101 (NAC501)",
+        Weekend: "No classes today. Focus on ACCA prep or extra Quran!"
+    };
+
+    function calculate() {
+        let readToday = 0;
+        if (document.getElementById('check-tahajjud').checked) readToday += 9;
+        if (document.getElementById('check-fajr').checked) readToday += 6;
+        if (document.getElementById('check-dhuhr').checked) readToday += 4;
+        if (document.getElementById('check-night').checked) readToday += 4;
+        const extra = parseInt(document.getElementById('extra-pages').value) || 0;
+        readToday += extra;
+
+        const remaining = Math.max(0, pagesPerDay - readToday);
+        document.getElementById('pages-remaining').innerText = remaining;
+        document.getElementById('pages-remaining').style.color = (remaining === 0) ? "#10b981" : "#3b82f6";
+    }
+
+    function init() {
+        const today = new Date();
+        const todayReset = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const diffTime = todayReset - ramadanStartDate;
+        const currentDay = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+        document.getElementById('today-date').innerText = today.toDateString();
+
+        if (currentDay < 1) {
+            const daysToWait = Math.abs(currentDay) + 1;
+            document.getElementById('ramadan-day').innerText = "Not Started";
+            document.getElementById('countdown').innerText = `Starts in ${daysToWait} days (Feb 19)`;
+            document.getElementById('save-btn').disabled = true;
+            document.getElementById('save-btn').style.opacity = 0.5;
+        } else {
+            document.getElementById('ramadan-day').innerText = `Day ${currentDay}`;
+            document.getElementById('countdown').innerText = "";
+        }
+
+        const dayOfWeek = today.getDay(); 
+        let scheduleHtml = classes.Weekend;
+        if (dayOfWeek === 0 || dayOfWeek === 2) scheduleHtml = classes.ST;
+        if (dayOfWeek === 1 || dayOfWeek === 3) scheduleHtml = classes.MW;
+        document.getElementById('class-schedule').innerHTML = scheduleHtml;
+
+        const savedPages = parseInt(localStorage.getItem('total_pages_ibrahim')) || 0;
+        const streak = parseInt(localStorage.getItem('diet_streak_ibrahim')) || 0;
+        
+        document.getElementById('overall-status').innerText = `${savedPages} / 611`;
+        document.getElementById('diet-streak').innerText = `${streak} Days`;
+        document.getElementById('q-progress').style.width = (Math.min(100, (savedPages / 611) * 100)) + '%';
+        
+        calculate();
+    }
+
+    function saveDay() {
+        let readToday = 0;
+        if (document.getElementById('check-tahajjud').checked) readToday += 9;
+        if (document.getElementById('check-fajr').checked) readToday += 6;
+        if (document.getElementById('check-dhuhr').checked) readToday += 4;
+        if (document.getElementById('check-night').checked) readToday += 4;
+        readToday += (parseInt(document.getElementById('extra-pages').value) || 0);
+
+        let total = parseInt(localStorage.getItem('total_pages_ibrahim')) || 0;
+        localStorage.setItem('total_pages_ibrahim', total + readToday);
+
+        if(document.getElementById('check-diet').checked) {
+            let streak = parseInt(localStorage.getItem('diet_streak_ibrahim')) || 0;
+            localStorage.setItem('diet_streak_ibrahim', streak + 1);
+        } else {
+            localStorage.setItem('diet_streak_ibrahim', 0);
+        }
+        
+        alert(`Alhamdulillah, Ibrahim! Progress synced. Keep crushing those Accounting goals!`);
+        location.reload();
+    }
+
+    init();
+</script>
+</body>
+</html>
